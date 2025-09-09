@@ -1,161 +1,153 @@
 import React, { useState } from 'react'
-import { Plus, X, Tag } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 
-export function NicheInput({ variant = 'single', value = [], onChange }) {
-  const [currentNiche, setCurrentNiche] = useState({ nicheName: '', keywords: '', audienceDescription: '' })
+const NicheInput = ({ variant = 'single', onNicheAdd, placeholder }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    keywords: ['']
+  })
 
-  const popularNiches = [
-    'Technology', 'Business', 'Marketing', 'Health & Fitness', 'Personal Finance',
-    'Education', 'Travel', 'Food & Cooking', 'Fashion', 'Gaming', 'Sports', 'Entertainment'
-  ]
-
-  const addNiche = () => {
-    if (currentNiche.nicheName.trim()) {
-      const newNiche = {
-        nicheId: Date.now(),
-        ...currentNiche,
-        keywords: currentNiche.keywords.split(',').map(k => k.trim()).filter(k => k)
-      }
-      
-      if (variant === 'single') {
-        onChange([newNiche])
-      } else {
-        onChange([...value, newNiche])
-      }
-      
-      setCurrentNiche({ nicheName: '', keywords: '', audienceDescription: '' })
-    }
+  const handleKeywordChange = (index, value) => {
+    const newKeywords = [...formData.keywords]
+    newKeywords[index] = value
+    setFormData({ ...formData, keywords: newKeywords })
   }
 
-  const removeNiche = (nicheId) => {
-    onChange(value.filter(n => n.nicheId !== nicheId))
+  const addKeyword = () => {
+    setFormData({
+      ...formData,
+      keywords: [...formData.keywords, '']
+    })
   }
 
-  const addPopularNiche = (nicheName) => {
-    const newNiche = {
-      nicheId: Date.now(),
-      nicheName,
-      keywords: [],
-      audienceDescription: ''
-    }
+  const removeKeyword = (index) => {
+    const newKeywords = formData.keywords.filter((_, i) => i !== index)
+    setFormData({ ...formData, keywords: newKeywords })
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
     
-    if (variant === 'single') {
-      onChange([newNiche])
-    } else {
-      onChange([...value, newNiche])
+    if (!formData.name.trim()) return
+
+    const niche = {
+      name: formData.name.trim(),
+      description: formData.description.trim(),
+      keywords: formData.keywords.filter(k => k.trim()).map(k => k.trim())
     }
+
+    onNicheAdd(niche)
+    
+    // Reset form
+    setFormData({
+      name: '',
+      description: '',
+      keywords: ['']
+    })
+  }
+
+  if (variant === 'single') {
+    return (
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <input
+          type="text"
+          placeholder={placeholder || "Enter niche name"}
+          value={formData.name}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+        />
+        
+        <button
+          type="submit"
+          disabled={!formData.name.trim()}
+          className="w-full bg-primary text-white py-2 px-4 rounded-lg font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          Add Niche
+        </button>
+      </form>
+    )
   }
 
   return (
-    <div className="space-y-6">
-      {/* Current Niches */}
-      {value.length > 0 && (
-        <div className="space-y-3">
-          <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">Your Niches</h4>
-          <div className="space-y-2">
-            {value.map((niche) => (
-              <div
-                key={niche.nicheId}
-                className="flex items-center justify-between p-3 bg-primary/10 dark:bg-dark-accent/10 border border-primary/20 dark:border-dark-accent/20 rounded-lg"
-              >
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900 dark:text-white">{niche.nicheName}</p>
-                  {niche.keywords && niche.keywords.length > 0 && (
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      Keywords: {niche.keywords.join(', ')}
-                    </p>
-                  )}
-                  {niche.audienceDescription && (
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      Audience: {niche.audienceDescription}
-                    </p>
-                  )}
-                </div>
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Niche Name */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Niche Name *
+        </label>
+        <input
+          type="text"
+          placeholder="e.g., AI & Technology"
+          value={formData.name}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+          required
+        />
+      </div>
+
+      {/* Description */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Audience Description
+        </label>
+        <textarea
+          placeholder="Describe your target audience for this niche..."
+          value={formData.description}
+          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          rows={2}
+          className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
+        />
+      </div>
+
+      {/* Keywords */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Keywords
+        </label>
+        <div className="space-y-2">
+          {formData.keywords.map((keyword, index) => (
+            <div key={index} className="flex items-center space-x-2">
+              <input
+                type="text"
+                placeholder="Enter a keyword"
+                value={keyword}
+                onChange={(e) => handleKeywordChange(index, e.target.value)}
+                className="flex-1 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              />
+              {formData.keywords.length > 1 && (
                 <button
-                  onClick={() => removeNiche(niche.nicheId)}
-                  className="p-1 text-gray-400 hover:text-red-500 transition-colors"
+                  type="button"
+                  onClick={() => removeKeyword(index)}
+                  className="p-2 text-gray-400 hover:text-red-500 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Add New Niche */}
-      {(variant === 'multi' || value.length === 0) && (
-        <div className="space-y-4">
-          <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {value.length === 0 ? 'Add Your First Niche' : 'Add Another Niche'}
-          </h4>
+              )}
+            </div>
+          ))}
           
-          <div className="space-y-3">
-            <div>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">Niche Name *</label>
-              <input
-                type="text"
-                value={currentNiche.nicheName}
-                onChange={(e) => setCurrentNiche({ ...currentNiche, nicheName: e.target.value })}
-                placeholder="e.g., Technology, Health & Fitness"
-                className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-primary dark:focus:ring-dark-accent focus:border-transparent"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">Keywords (optional)</label>
-              <input
-                type="text"
-                value={currentNiche.keywords}
-                onChange={(e) => setCurrentNiche({ ...currentNiche, keywords: e.target.value })}
-                placeholder="AI, machine learning, startups (comma-separated)"
-                className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-primary dark:focus:ring-dark-accent focus:border-transparent"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">Target Audience (optional)</label>
-              <input
-                type="text"
-                value={currentNiche.audienceDescription}
-                onChange={(e) => setCurrentNiche({ ...currentNiche, audienceDescription: e.target.value })}
-                placeholder="e.g., Young professionals, Tech enthusiasts"
-                className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-2 focus:ring-primary dark:focus:ring-dark-accent focus:border-transparent"
-              />
-            </div>
-            
-            <button
-              onClick={addNiche}
-              disabled={!currentNiche.nicheName.trim()}
-              className="flex items-center space-x-2 bg-primary dark:bg-dark-accent text-white px-4 py-2 rounded-md hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Niche</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={addKeyword}
+            className="flex items-center space-x-1 text-primary hover:text-primary/80 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="text-sm">Add keyword</span>
+          </button>
         </div>
-      )}
+      </div>
 
-      {/* Popular Niches */}
-      {value.length < 3 && (
-        <div className="space-y-3">
-          <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">Or choose from popular niches</h4>
-          <div className="flex flex-wrap gap-2">
-            {popularNiches
-              .filter(niche => !value.some(v => v.nicheName === niche))
-              .map((niche) => (
-              <button
-                key={niche}
-                onClick={() => addPopularNiche(niche)}
-                className="flex items-center space-x-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1 rounded-full text-sm hover:bg-primary/10 dark:hover:bg-dark-accent/10 hover:text-primary dark:hover:text-dark-accent transition-colors"
-              >
-                <Tag className="w-3 h-3" />
-                <span>{niche}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+      <button
+        type="submit"
+        disabled={!formData.name.trim()}
+        className="w-full bg-primary text-white py-2 px-4 rounded-lg font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center space-x-2"
+      >
+        <Plus className="w-4 h-4" />
+        <span>Add Niche</span>
+      </button>
+    </form>
   )
 }
+
+export default NicheInput

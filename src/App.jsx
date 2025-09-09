@@ -1,83 +1,38 @@
 import React, { useState, useEffect } from 'react'
-import { AppShell } from './components/AppShell'
-import { Dashboard } from './components/Dashboard'
-import { OnboardingModal } from './components/OnboardingModal'
-import { TrendService } from './services/TrendService'
-import { ContentService } from './services/ContentService'
+import AppShell from './components/AppShell'
+import Dashboard from './components/Dashboard'
+import Onboarding from './components/Onboarding'
+import { UserProvider } from './contexts/UserContext'
+import { TrendsProvider } from './contexts/TrendsContext'
 
 function App() {
-  const [user, setUser] = useState(null)
-  const [trends, setTrends] = useState([])
-  const [contentIdeas, setContentIdeas] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [showOnboarding, setShowOnboarding] = useState(true)
-  const [darkMode, setDarkMode] = useState(false)
+  const [isOnboarded, setIsOnboarded] = useState(false)
 
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
-  }, [darkMode])
+    // Check if user has completed onboarding
+    const onboardingComplete = localStorage.getItem('trendspark_onboarded')
+    setIsOnboarded(!!onboardingComplete)
+  }, [])
 
-  const handleUserSetup = async (userData) => {
-    setUser(userData)
-    setShowOnboarding(false)
-    await loadTrends(userData.nichePreferences)
-  }
-
-  const loadTrends = async (niches) => {
-    setLoading(true)
-    try {
-      const trendData = await TrendService.getTrendingTopics(niches)
-      setTrends(trendData)
-    } catch (error) {
-      console.error('Failed to load trends:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const generateContentIdeas = async (trend) => {
-    setLoading(true)
-    try {
-      const ideas = await ContentService.generateContentAngles(trend, user.nichePreferences)
-      setContentIdeas(prev => [...prev, ...ideas])
-    } catch (error) {
-      console.error('Failed to generate content ideas:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const refreshTrends = () => {
-    if (user) {
-      loadTrends(user.nichePreferences)
-    }
+  const handleOnboardingComplete = () => {
+    localStorage.setItem('trendspark_onboarded', 'true')
+    setIsOnboarded(true)
   }
 
   return (
-    <div className="min-h-screen bg-bg dark:bg-dark transition-colors duration-300">
-      <AppShell 
-        user={user} 
-        darkMode={darkMode}
-        onToggleDarkMode={() => setDarkMode(!darkMode)}
-        onRefresh={refreshTrends}
-      >
-        <Dashboard 
-          trends={trends}
-          contentIdeas={contentIdeas}
-          loading={loading}
-          onGenerateContent={generateContentIdeas}
-          user={user}
-        />
-      </AppShell>
-      
-      {showOnboarding && (
-        <OnboardingModal onComplete={handleUserSetup} />
-      )}
-    </div>
+    <UserProvider>
+      <TrendsProvider>
+        <div className="min-h-screen bg-bg">
+          {!isOnboarded ? (
+            <Onboarding onComplete={handleOnboardingComplete} />
+          ) : (
+            <AppShell>
+              <Dashboard />
+            </AppShell>
+          )}
+        </div>
+      </TrendsProvider>
+    </UserProvider>
   )
 }
 

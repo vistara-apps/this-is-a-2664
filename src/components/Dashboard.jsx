@@ -1,146 +1,193 @@
-import React, { useState } from 'react'
-import { TrendCard } from './TrendCard'
-import { ContentSuggestion } from './ContentSuggestion'
-import { SearchForm } from './SearchForm'
-import { AnalyticsOverview } from './AnalyticsOverview'
-import { 
-  TrendingUp, 
-  Lightbulb, 
-  BarChart3, 
-  Filter,
-  Grid,
-  List
-} from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { RefreshCw, Filter, Search, Sparkles } from 'lucide-react'
+import { useUser } from '../contexts/UserContext'
+import { useTrends } from '../contexts/TrendsContext'
+import TrendCard from './TrendCard'
+import ContentSuggestion from './ContentSuggestion'
+import SearchForm from './SearchForm'
 
-export function Dashboard({ trends, contentIdeas, loading, onGenerateContent, user }) {
-  const [viewMode, setViewMode] = useState('grid')
-  const [filterBy, setFilterBy] = useState('all')
+const Dashboard = () => {
+  const { user, canPerformSearch, incrementSearches } = useUser()
+  const { 
+    trends, 
+    selectedTrend, 
+    contentIdeas, 
+    isLoading, 
+    filterTrendsByNiche, 
+    refreshTrends,
+    generateContentForTrend 
+  } = useTrends()
+  
+  const [searchQuery, setSearchQuery] = useState('')
+  const [filterBy, setFilterBy] = useState('all') // 'all', 'rising', 'high-volume'
+
+  useEffect(() => {
+    // Filter trends based on user's niche preferences
+    filterTrendsByNiche(user.nichePreferences)
+  }, [user.nichePreferences, filterTrendsByNiche])
+
+  const handleTrendClick = async (trend) => {
+    if (!canPerformSearch()) {
+      alert('You\'ve reached your daily search limit. Upgrade to Pro for unlimited searches!')
+      return
+    }
+
+    try {
+      incrementSearches()
+      await generateContentForTrend(trend, user.nichePreferences, user.apiKey || '')
+    } catch (error) {
+      alert('Error generating content ideas: ' + error.message)
+    }
+  }
 
   const filteredTrends = trends.filter(trend => {
-    if (filterBy === 'all') return true
-    if (filterBy === 'high') return trend.relevanceScore >= 80
-    if (filterBy === 'medium') return trend.relevanceScore >= 60 && trend.relevanceScore < 80
-    return trend.relevanceScore < 60
+    const matchesSearch = searchQuery === '' || 
+      trend.topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      trend.hashtags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()))
+    
+    const matchesFilter = filterBy === 'all' ||
+      (filterBy === 'rising' && trend.momentum === 'rising') ||
+      (filterBy === 'high-volume' && trend.volume > 50000)
+    
+    return matchesSearch && matchesFilter
   })
 
   return (
-    <div className="space-y-8">
-      {/* Analytics Overview */}
-      <AnalyticsOverview trends={trends} contentIdeas={contentIdeas} user={user} />
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0">
+        <div>
+          <h1 className="text-display text-gray-900">Trending Topics</h1>
+          <p className="text-gray-600">
+            Discover what's trending and get AI-powered content ideas
+          </p>
+        </div>
+        
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={refreshTrends}
+            className="flex items-center space-x-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
 
-      {/* Main Dashboard Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-        {/* Trends Section */}
-        <div className="xl:col-span-2 space-y-6">
-          {/* Search and Filters */}
-          <div className="bg-surface dark:bg-dark-surface rounded-lg shadow-card dark:shadow-card-dark p-6">
-            <SearchForm />
-            
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mt-6 gap-4">
-              <div className="flex items-center space-x-4">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
-                  <TrendingUp className="w-5 h-5 mr-2" />
-                  Trending Now
-                </h2>
-                <span className="bg-accent/10 text-accent dark:text-dark-accent px-3 py-1 rounded-full text-sm font-medium">
-                  {filteredTrends.length} trends
-                </span>
-              </div>
-              
-              <div className="flex items-center space-x-2">
-                <select
-                  value={filterBy}
-                  onChange={(e) => setFilterBy(e.target.value)}
-                  className="bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md px-3 py-1 text-sm"
-                >
-                  <option value="all">All Relevance</option>
-                  <option value="high">High (80%+)</option>
-                  <option value="medium">Medium (60-79%)</option>
-                  <option value="low">Low (&lt;60%)</option>
-                </select>
-                
-                <div className="flex bg-gray-100 dark:bg-gray-700 rounded-md p-1">
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={`p-1 rounded ${viewMode === 'grid' ? 'bg-white dark:bg-gray-600 shadow-sm' : ''}`}
-                  >
-                    <Grid className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`p-1 rounded ${viewMode === 'list' ? 'bg-white dark:bg-gray-600 shadow-sm' : ''}`}
-                  >
-                    <List className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+      {/* Search and Filters */}
+      <div className="flex flex-col lg:flex-row space-y-4 lg:space-y-0 lg:space-x-4">
+        <div className="flex-1">
+          <SearchForm
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search trends, topics, or hashtags..."
+          />
+        </div>
+        
+        <div className="flex items-center space-x-2">
+          <Filter className="w-4 h-4 text-gray-500" />
+          <select
+            value={filterBy}
+            onChange={(e) => setFilterBy(e.target.value)}
+            className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="all">All Trends</option>
+            <option value="rising">Rising</option>
+            <option value="high-volume">High Volume</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Usage Warning for Free Users */}
+      {user.subscriptionTier === 'free' && user.dailySearches >= user.maxDailySearches && (
+        <div className="bg-accent/10 border border-accent/20 rounded-lg p-4">
+          <div className="flex items-center space-x-2">
+            <Sparkles className="w-5 h-5 text-accent" />
+            <div>
+              <h3 className="font-medium text-accent">Daily limit reached</h3>
+              <p className="text-sm text-accent/80">
+                Upgrade to Pro for unlimited trend searches and advanced AI features
+              </p>
             </div>
           </div>
+        </div>
+      )}
 
-          {/* Trends Grid */}
-          <div className={`${
-            viewMode === 'grid' 
-              ? 'grid grid-cols-1 md:grid-cols-2 gap-6' 
-              : 'space-y-4'
-          }`}>
-            {loading && trends.length === 0 ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="bg-surface dark:bg-dark-surface rounded-lg p-6 animate-pulse">
-                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-3"></div>
-                  <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mb-4"></div>
-                  <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-1/4"></div>
-                </div>
-              ))
-            ) : (
-              filteredTrends.map((trend, index) => (
-                <TrendCard
-                  key={trend.id || index}
-                  trend={trend}
-                  variant={viewMode === 'grid' ? 'detailed' : 'compact'}
-                  onGenerateContent={onGenerateContent}
-                />
-              ))
-            )}
-          </div>
-
-          {filteredTrends.length === 0 && !loading && (
-            <div className="bg-surface dark:bg-dark-surface rounded-lg p-12 text-center">
-              <TrendingUp className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">No trends found</h3>
-              <p className="text-gray-500 dark:text-gray-400">Try adjusting your filters or refresh to load new trends.</p>
+      {/* Main Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Trends List */}
+        <div className="lg:col-span-2 space-y-4">
+          {filteredTrends.length === 0 ? (
+            <div className="text-center py-12">
+              <Search className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">No trends found</h3>
+              <p className="text-gray-600">
+                Try adjusting your search or filter criteria
+              </p>
             </div>
+          ) : (
+            filteredTrends.map((trend, index) => (
+              <TrendCard
+                key={`${trend.topic}-${index}`}
+                trend={trend}
+                variant="detailed"
+                onClick={() => handleTrendClick(trend)}
+                isSelected={selectedTrend?.topic === trend.topic}
+                canClick={canPerformSearch()}
+              />
+            ))
           )}
         </div>
 
         {/* Content Ideas Sidebar */}
-        <div className="space-y-6">
-          <div className="bg-surface dark:bg-dark-surface rounded-lg shadow-card dark:shadow-card-dark p-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center mb-6">
-              <Lightbulb className="w-5 h-5 mr-2" />
-              Content Ideas
-            </h2>
-            
-            <div className="space-y-4">
-              {contentIdeas.length === 0 ? (
-                <div className="text-center py-8">
-                  <Lightbulb className="w-8 h-8 text-gray-400 mx-auto mb-3" />
-                  <p className="text-gray-500 dark:text-gray-400 text-sm">
-                    Click on trends to generate AI-powered content ideas
-                  </p>
+        <div className="space-y-4">
+          {selectedTrend ? (
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-4">
+                Content Ideas for "{selectedTrend.topic}"
+              </h3>
+              
+              {isLoading ? (
+                <div className="bg-surface rounded-lg p-6 shadow-card">
+                  <div className="animate-pulse space-y-3">
+                    <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                    <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                    <div className="h-4 bg-gray-200 rounded w-5/6"></div>
+                  </div>
+                </div>
+              ) : contentIdeas.length > 0 ? (
+                <div className="space-y-4">
+                  {contentIdeas.map((idea, index) => (
+                    <ContentSuggestion
+                      key={idea.ideaId}
+                      idea={idea}
+                      variant={idea.contentFormat === 'Twitter thread' ? 'thread' : 
+                              idea.contentFormat === 'Video script' ? 'video' : 'blog'}
+                    />
+                  ))}
                 </div>
               ) : (
-                contentIdeas.slice(0, 10).map((idea, index) => (
-                  <ContentSuggestion
-                    key={idea.id || index}
-                    idea={idea}
-                    variant={idea.contentFormat}
-                  />
-                ))
+                <div className="bg-surface rounded-lg p-6 shadow-card text-center">
+                  <Sparkles className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                  <p className="text-gray-600">
+                    Click on a trend to generate AI-powered content ideas
+                  </p>
+                </div>
               )}
             </div>
-          </div>
+          ) : (
+            <div className="bg-surface rounded-lg p-6 shadow-card text-center">
+              <TrendingUp className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+              <h3 className="font-medium text-gray-900 mb-1">Start Exploring</h3>
+              <p className="text-gray-600 text-sm">
+                Click on any trend to get AI-powered content suggestions
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
   )
 }
+
+export default Dashboard

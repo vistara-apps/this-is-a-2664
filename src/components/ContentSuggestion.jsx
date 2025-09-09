@@ -1,113 +1,159 @@
 import React, { useState } from 'react'
-import { 
-  MessageSquare, 
-  Video, 
-  FileText, 
-  Copy, 
-  Heart, 
-  BarChart3,
-  Clock,
-  Target
-} from 'lucide-react'
+import { MessageCircle, Video, FileText, Heart, Bookmark, Copy, ExternalLink } from 'lucide-react'
+import { useUser } from '../contexts/UserContext'
 
-export function ContentSuggestion({ idea, variant = 'thread' }) {
-  const [liked, setLiked] = useState(false)
-  const [copied, setCopied] = useState(false)
+const ContentSuggestion = ({ idea, variant }) => {
+  const { saveContentIdea } = useUser()
+  const [isSaved, setIsSaved] = useState(false)
+  const [isCopied, setIsCopied] = useState(false)
 
-  const getVariantIcon = () => {
+  const getIcon = () => {
     switch (variant) {
-      case 'video': return <Video className="w-4 h-4" />
-      case 'blog': return <FileText className="w-4 h-4" />
-      default: return <MessageSquare className="w-4 h-4" />
+      case 'thread':
+        return <MessageCircle className="w-5 h-5 text-blue-500" />
+      case 'video':
+        return <Video className="w-5 h-5 text-red-500" />
+      case 'blog':
+        return <FileText className="w-5 h-5 text-green-500" />
+      default:
+        return <MessageCircle className="w-5 h-5 text-gray-500" />
     }
   }
 
-  const getVariantColor = () => {
-    switch (variant) {
-      case 'video': return 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'
-      case 'blog': return 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
-      default: return 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400'
+  const getReachColor = (reach) => {
+    switch (reach?.toLowerCase()) {
+      case 'high':
+        return 'text-green-600 bg-green-50'
+      case 'medium':
+        return 'text-yellow-600 bg-yellow-50'
+      case 'low':
+        return 'text-gray-600 bg-gray-50'
+      default:
+        return 'text-gray-600 bg-gray-50'
     }
   }
 
-  const getVariantLabel = () => {
-    switch (variant) {
-      case 'video': return 'Video Script'
-      case 'blog': return 'Blog Post'
-      default: return 'Thread'
-    }
+  const handleSave = () => {
+    saveContentIdea(idea)
+    setIsSaved(true)
+    setTimeout(() => setIsSaved(false), 2000)
   }
 
   const handleCopy = async () => {
+    const content = `
+${idea.suggestedAngle}
+
+Content Format: ${idea.contentFormat}
+
+Outline:
+${Array.isArray(idea.outline) ? idea.outline.map((point, i) => `${i + 1}. ${point}`).join('\n') : idea.outline}
+
+Hashtags: ${idea.hashtags?.join(' ') || ''}
+    `.trim()
+
     try {
-      await navigator.clipboard.writeText(idea.suggestedAngle)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch (err) {
-      console.error('Failed to copy:', err)
+      await navigator.clipboard.writeText(content)
+      setIsCopied(true)
+      setTimeout(() => setIsCopied(false), 2000)
+    } catch (error) {
+      console.error('Failed to copy:', error)
     }
   }
 
   return (
-    <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700 hover:border-primary dark:hover:border-dark-accent transition-colors">
+    <div className="bg-surface rounded-lg p-5 shadow-card border border-gray-100 animate-slide-up">
       {/* Header */}
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-start justify-between mb-3">
         <div className="flex items-center space-x-2">
-          <div className={`p-1.5 rounded-md ${getVariantColor()}`}>
-            {getVariantIcon()}
-          </div>
-          <span className="text-sm font-medium text-gray-900 dark:text-white">
-            {getVariantLabel()}
+          {getIcon()}
+          <span className="text-sm font-medium text-gray-700 capitalize">
+            {idea.contentFormat || variant}
           </span>
         </div>
-        <div className="flex items-center space-x-1">
-          <button
-            onClick={() => setLiked(!liked)}
-            className={`p-1 rounded ${liked ? 'text-red-500' : 'text-gray-400 hover:text-red-500'} transition-colors`}
-          >
-            <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} />
-          </button>
-          <button
-            onClick={handleCopy}
-            className="p-1 text-gray-400 hover:text-primary dark:hover:text-dark-accent transition-colors"
-            title="Copy content"
-          >
-            <Copy className="w-4 h-4" />
-          </button>
+        
+        <div className={`px-2 py-1 rounded text-xs font-medium ${getReachColor(idea.projectedReach)}`}>
+          {idea.projectedReach} reach
         </div>
       </div>
 
       {/* Content */}
-      <div className="mb-3">
-        <h4 className="font-medium text-gray-900 dark:text-white text-sm mb-2">
-          {idea.trendTopic}
-        </h4>
-        <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">
+      <div className="space-y-3">
+        <h4 className="font-semibold text-gray-900 leading-snug">
           {idea.suggestedAngle}
-        </p>
+        </h4>
+
+        {/* Outline */}
+        {idea.outline && idea.outline.length > 0 && (
+          <div className="space-y-2">
+            <h5 className="text-sm font-medium text-gray-700">Outline:</h5>
+            <ul className="space-y-1">
+              {(Array.isArray(idea.outline) ? idea.outline : [idea.outline]).map((point, index) => (
+                <li key={index} className="text-sm text-gray-600 flex items-start">
+                  <span className="text-primary mr-2 font-medium">{index + 1}.</span>
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Reasoning */}
+        {idea.reasoning && (
+          <div className="bg-gray-50 rounded-lg p-3">
+            <h5 className="text-sm font-medium text-gray-700 mb-1">Why this works:</h5>
+            <p className="text-sm text-gray-600">{idea.reasoning}</p>
+          </div>
+        )}
+
+        {/* Hashtags */}
+        {idea.hashtags && idea.hashtags.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {idea.hashtags.map((tag, index) => (
+              <span
+                key={index}
+                className="px-2 py-1 bg-primary/10 text-primary text-xs rounded"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Metrics */}
-      <div className="flex items-center space-x-4 text-xs text-gray-500 dark:text-gray-400">
-        <div className="flex items-center space-x-1">
-          <BarChart3 className="w-3 h-3" />
-          <span>{idea.projectedReach || '2.1K'} reach</span>
+      {/* Actions */}
+      <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={handleSave}
+            className={`p-2 rounded-lg transition-colors ${
+              isSaved 
+                ? 'bg-green-100 text-green-600' 
+                : 'hover:bg-gray-100 text-gray-600'
+            }`}
+            title="Save idea"
+          >
+            <Bookmark className="w-4 h-4" />
+          </button>
+          
+          <button
+            onClick={handleCopy}
+            className={`p-2 rounded-lg transition-colors ${
+              isCopied 
+                ? 'bg-blue-100 text-blue-600' 
+                : 'hover:bg-gray-100 text-gray-600'
+            }`}
+            title="Copy to clipboard"
+          >
+            <Copy className="w-4 h-4" />
+          </button>
         </div>
-        <div className="flex items-center space-x-1">
-          <Target className="w-3 h-3" />
-          <span>{idea.engagement || '4.2'}% engagement</span>
-        </div>
-        <div className="flex items-center space-x-1">
-          <Clock className="w-3 h-3" />
-          <span>{idea.timeToCreate || '15'} min</span>
+
+        <div className="text-xs text-gray-400">
+          Generated {new Date(idea.createdAt).toLocaleTimeString()}
         </div>
       </div>
-
-      {copied && (
-        <div className="mt-2 text-xs text-green-600 dark:text-green-400">
-          ✓ Copied to clipboard
-        </div>
-      )}
     </div>
   )
 }
+
+export default ContentSuggestion
